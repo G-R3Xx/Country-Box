@@ -593,8 +593,33 @@ static void window_event(const SDL_Event *e) {
 static PlatMutex g_video_lock = PLAT_MUTEX_INIT;
 static PlatCond g_video_cv = PLAT_COND_INIT;
 
+// Country-Box (public issue #26): with NVIDIA's proprietary driver and a native Wayland window, the driver refused the
+// host memory import of Tropical Freeze's ~300 MB pool (vkAllocateMemory VK_ERROR_OUT_OF_DEVICE_MEMORY, twice), so the
+// draws that read it were skipped and the title and 1-1 rendered broken; the same machine, driver and build with
+// SDL_VIDEODRIVER=x11 imported it and rendered fine (two logs from the reporter, RTX 3060, 620.73.04, KDE Plasma).
+// Until a pool that can't be imported gets a copy of its own, a desktop Wayland session with the NVIDIA driver loaded
+// opens the window through XWayland (X11 first, Wayland if that fails). The player's SDL_VIDEO_DRIVER /
+// SDL_VIDEODRIVER always wins, and MP4_NVIDIA_WAYLAND=1 keeps Wayland. Gamescope is left as it is. Window thread,
+// before SDL's video init.
+static void video_driver_choose(void) {
+#ifdef __linux__
+    const char *sv = getenv("SDL_VIDEO_DRIVER"), *sv2 = getenv("SDL_VIDEODRIVER");
+    if ((sv && *sv) || (sv2 && *sv2)) return;
+    const char *keep = cfg_get("MP4_NVIDIA_WAYLAND");
+    if (keep && *keep && strcmp(keep, "0")) return;
+    const char *wl = getenv("WAYLAND_DISPLAY"), *x = getenv("DISPLAY");
+    if (!wl || !*wl || !x || !*x || under_gamescope()) return;   // not a Wayland desktop with XWayland
+    if (access("/sys/module/nvidia_drm", F_OK) && access("/proc/driver/nvidia/version", F_OK)) return;   // no NVIDIA
+    SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "x11,wayland");
+    rt_log("gfx: NVIDIA's driver on a Wayland desktop: the window opens through XWayland (issue #26: under native Wayland "
+           "the driver refused a pool import and the game rendered broken); SDL_VIDEO_DRIVER=wayland or "
+           "MP4_NVIDIA_WAYLAND=1 keeps Wayland");
+#endif
+}
+
 static void window_main(void *arg) {
     (void)arg;
+    video_driver_choose();
     // The gamepad keeps working while another window has the focus (a test run in the background, a second monitor),
     // as it did before SDL had a window; Steam Input on the Deck reaches the game either way.
     SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");

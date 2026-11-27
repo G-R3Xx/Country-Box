@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.0.10 — unreleased
+
+Both games prepare their shaders once more after updating (the shader translator changed), so the first start takes
+a few minutes longer.
+
+- **Tropical Freeze renders again on NVIDIA under Wayland** — with NVIDIA's driver on a Wayland desktop, the driver
+  refused a large block of game memory, so the title screen and the levels rendered broken
+  ([#26](https://github.com/zWalt01/Country-Box/issues/26)). Country-Box now opens its window through XWayland there,
+  which renders correctly. `SDL_VIDEO_DRIVER=wayland %command%` (or `MP4_NVIDIA_WAYLAND=1`) keeps native Wayland.
+  Thanks to [@Xentor0206](https://github.com/Xentor0206) for the logs and for finding that X11 works.
+- **More of Tropical Freeze's particles show up, without a hitch the first time** — 7 of the 48 particle programs
+  still drew nothing in 1.0.9, and the pipelines with a geometry stage are now prepared ahead like the others.
+  Contributed by [@llethas](https://github.com/llethas) ([#29](https://github.com/zWalt01/Country-Box/pull/29)).
+- **RecompLauncher keeps everything with the game** — when RecompLauncher starts Country-Box, builds, saves, settings
+  and logs now live in the folder RecompLauncher gives the game, so its settings page, backups, cloud saves,
+  Uninstall and Move see them. The first start copies your current data in; nothing is moved or deleted.
+  RecompLauncher installs the updates there, so Country-Box doesn't update itself. Contributed by
+  [@Xarishark](https://github.com/Xarishark) ([#30](https://github.com/zWalt01/Country-Box/pull/30)).
+- **Launcher settings: the arrows pulse when a value changes and turn grey at the end of the range** — contributed by
+  [@llethas](https://github.com/llethas) ([#31](https://github.com/zWalt01/Country-Box/pull/31)).
+
 ## 1.0.9 — 2026-11-25
 
 Heads up: you may see a bit more movement in Country-Box from now on. My final exams are over (and they went
