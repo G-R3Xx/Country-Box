@@ -329,6 +329,7 @@ static int tf_movie_skip_hook(Cpu *c, void *arg) {
     return 0;
 }
 
+#ifdef _WIN32
 // CStreamedGameFile (main+0x62de24 constructor): Retro's GameFramework constructor enqueues an asynchronous file read
 // request (main+0x28828) BEFORE allocating its chunk vector (this+0x80) at main+0x62e0ac. On fast PC RomFS mapping,
 // the asynchronous file I/O thread runs the completion callback CStreamedGameFile::StaticInit (main+0x62e470)
@@ -381,6 +382,7 @@ static int tf_streamed_file_fini_hook(Cpu *c, void *arg) {
     }
     return 0;
 }
+#endif
 
 // CB_TF_BOT (below dktf_tools_init)
 static int tf_bot_on;
@@ -415,6 +417,7 @@ void dktf_tools_init(void) {
         if (!strcmp(ldr_module(k)->name, "main")) dktf_options_init(ldr_module(k)->base);
     for (int k = 0; k < ldr_count(); k++)   // MP4_ASPECT=native: the panel's shape (dktf_aspect.c)
         if (!strcmp(ldr_module(k)->name, "main")) dktf_aspect_init(ldr_module(k)->base);
+#ifdef _WIN32
     for (int k = 0; k < ldr_count(); k++)
         if (!strcmp(ldr_module(k)->name, "main")) {
             uint64_t m = ldr_module(k)->base;
@@ -422,6 +425,7 @@ void dktf_tools_init(void) {
             rt_entry_hook_set(m + 0x62dad4, tf_streamed_file_fill_chunk_hook, NULL);
             rt_entry_hook_set(m + 0x62e4c8, tf_streamed_file_fini_hook, NULL);
         }
+#endif
     // CB_LAUNCH_MODE=superguide (as for Returns HD): RProductionFlags::gAutoSuperGuide (main+0x5e505dc) set, so
     // NGameModeSetup::setup_primary_gamemode (main+0x1e6d48) builds CSuperGuideGameMode for a level that has a recording
     // (Super Kong plays it) and falls back to the normal mode otherwise.

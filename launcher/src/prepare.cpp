@@ -256,6 +256,9 @@ PrepareJob::PrepareJob(std::string home, const Game &g, Mode mode)
     : home_(std::move(home)), game_(g.id), copy_(g.copy),
       manifest_id_(g.manifest ? g.manifest->id : ""), version_key_(g.manifest ? g.manifest->version_key : ""),
       mode_(mode) {
+    std::error_code path_ec;
+    std::string absolute_home = fs::absolute(fs::path(home_), path_ec).string();
+    if (!path_ec && !absolute_home.empty()) home_ = absolute_home;
     build_dir_ = home_ + "/games/" + game_;
     gen_dir_ = home_ + "/gen/" + game_;
 #ifdef _WIN32
@@ -919,7 +922,6 @@ bool PrepareJob::place_runtime_files() {
     }
 #ifdef _WIN32
     std::string xlate = payload_ + "/build/xlate/mp4_xlate.exe";
-    if (!fs::is_regular_file(xlate, ec)) xlate = payload_ + "/toolchain/deps-mingw/bin/fe3h_xlate.exe";
     if (fs::is_regular_file(xlate, ec)) {
         fs::copy_file(xlate, build_dir_ + "/mp4_xlate.exe", fs::copy_options::overwrite_existing, ec);
     }

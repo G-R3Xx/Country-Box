@@ -135,8 +135,12 @@ def ninja_text(gen, out, mods, gen_opt='-O1'):
         cxx_flags_str = " ".join(CXX_FLAGS + rt_inc)
         libs_str = " ".join(pkg("--libs", PKGS) + LINK_LIBS)
 
-    clang_cmd = (shutil.which('clang') or 'clang').replace('\\', '/')
-    clangxx_cmd = (shutil.which('clang++') or 'clang++').replace('\\', '/')
+    if is_win:
+        clang_cmd = (shutil.which('clang') or 'clang').replace('\\', '/')
+        clangxx_cmd = (shutil.which('clang++') or 'clang++').replace('\\', '/')
+    else:
+        clang_cmd = 'clang'
+        clangxx_cmd = 'clang++'
     if ' ' in clang_cmd:
         clang_cmd = f'"{clang_cmd}"'
     if ' ' in clangxx_cmd:
@@ -265,8 +269,6 @@ def main():
                 break
     # The shader translator next to the binary (runtime/gfx_shader.c looks there first): tools/build_xlate.py's output.
     xlate = ROOT / 'build' / 'xlate' / ('mp4_xlate.exe' if is_win else 'mp4_xlate')
-    if not xlate.is_file() and is_win and (deps_bin / 'fe3h_xlate.exe').is_file():
-        xlate = deps_bin / 'fe3h_xlate.exe'
     if xlate.is_file():
         for f in (xlate, xlate.with_name('mp4_xlate.id')):
             if f.is_file() and (not (out / f.name).exists() or (out / f.name).read_bytes() != f.read_bytes()):

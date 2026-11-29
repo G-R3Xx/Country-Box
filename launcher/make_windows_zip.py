@@ -4,7 +4,6 @@
 #   Country-Box/country-box-launcher.exe  the launcher window
 #   Country-Box/country-box.exe           copy for CLI / shortcut usage
 #   Country-Box/SDL3.dll                  SDL 3 runtime
-#   Country-Box/openh264.dll              Cisco OpenH264 video codec
 #   Country-Box/prep/                     the Prepare payload (lifter, C sources, build tools, manifests)
 #   Country-Box/recomplauncher.json       launcher metadata
 #   Country-Box/README.txt                quick start guide
@@ -71,7 +70,7 @@ def main():
     shutil.copy2(launcher_exe, stage / 'country-box-launcher.exe')
     shutil.copy2(launcher_exe, stage / 'country-box.exe')
 
-    # 2. Dependency DLLs: SDL3.dll and openh264.dll
+    # 2. Dependency DLL: SDL3.dll. OpenH264 is downloaded separately by the user and is not bundled.
     search_dirs = [
         ROOT / 'build' / 'launcher',
         ROOT / 'toolchain' / 'deps-mingw' / 'bin',
@@ -84,12 +83,6 @@ def main():
         shutil.copy2(sdl3, stage / 'SDL3.dll')
     else:
         print('warning: SDL3.dll not found in search paths', file=sys.stderr)
-
-    h264 = find_file(['openh264.dll', 'openh264-2.7.0-win64.dll', 'openh264-2.6.0-win64.dll'], search_dirs)
-    if h264:
-        shutil.copy2(h264, stage / 'openh264.dll')
-    else:
-        print('warning: openh264.dll not found in search paths', file=sys.stderr)
 
     # 3. Assemble prep/ payload
     prep_dir = stage / 'prep'
@@ -110,6 +103,11 @@ Run:   country-box-launcher.exe  (the launcher window)
 Everything Country-Box writes (your library, builds, saves, settings, logs) goes into the folder
 Country-Box-data next to this Country-Box folder.
 To update, extract the new version over this folder; Country-Box-data is not touched.
+
+H.264 videos on Windows require Cisco OpenH264. Download the separately provided
+openh264-2.6.0-win64.dll from https://ciscobinary.openh264.org/ and place a copy next to
+each prepared game executable in Country-Box-data/games/dkcrhd/ and Country-Box-data/games/dkctf/.
+SHA-256: 2076cb5675ec6c1a4c70e7a2a322552f547b6eeed649d6dfcd9e02a543b24691.
 """
     (stage / 'README.txt').write_text(readme_text, encoding='utf-8')
 
