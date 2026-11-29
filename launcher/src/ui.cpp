@@ -1674,10 +1674,15 @@ void Ui::draw_settings(ImVec2 mn, ImVec2 mx) {
             for (ImGuiKey k : right) ImGui::SetKeyOwner(k, iid), dir += ImGui::IsKeyPressed(k, ImGuiInputFlags_Repeat, iid);
         }
         if (pressed) {
-            float mx_ = ImGui::GetIO().MousePos.x;
+            float mx_ = ImGui::GetIO().MousePos.x, my_ = ImGui::GetIO().MousePos.y;
             bool by_mouse = ImGui::IsMouseReleased(0);
-            if (by_mouse && mx_ >= v0.x && mx_ < v0.x + 50 * s_) dir = -1;
-            else if (by_mouse && mx_ > v1.x - 50 * s_ && mx_ <= v1.x) dir = 1;
+            // The black box is the option, not the row. Its left half steps back and its right half steps
+            // on, meeting at the middle. A fixed strip at each arrow left every other click on the row
+            // (the label included) counting as the right one, so the two sides were not the same size.
+            bool in_box = by_mouse && mx_ >= v0.x && mx_ <= v1.x && my_ >= v0.y && my_ <= v1.y;
+            if (!range && in_box) dir = mx_ < (v0.x + v1.x) * 0.5f ? -1 : 1;
+            else if (range && by_mouse && mx_ >= v0.x && mx_ < v0.x + 50 * s_) dir = -1;
+            else if (range && by_mouse && mx_ > v1.x - 50 * s_ && mx_ <= v1.x) dir = 1;
             else if (range && by_mouse && mx_ > v0.x + 40 * s_ && mx_ < v1.x - 110 * s_ && !locked) {
                 float bx0 = v0.x + 40 * s_, bx1 = v1.x - 110 * s_;
                 double lo = row["min"].n(), hi = row["max"].n(), st = row["step"].n(1);
@@ -1685,7 +1690,7 @@ void Ui::draw_settings(ImVec2 mn, ImVec2 mx) {
                 char b[32];
                 snprintf(b, sizeof b, "%g", nv);
                 set_setting(row["key"].s(), b);
-            } else if (!range) dir = 1;
+            } else if (!range && !by_mouse) dir = 1;   // A / Enter still cycles a choice forward
         }
         if (dir) {
             Json copy = row;   // the row's value string is rewritten by the change; the copy keeps its key
