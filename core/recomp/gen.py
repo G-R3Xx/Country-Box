@@ -689,7 +689,7 @@ def main():
     mods = layout(args.exefs)
     write_layout(mods, args.out)
     patch_file = args.patches
-    if patch_file is None:
+    if patch_file is None and (args.exefs / 'main').is_file():
         # Only this retail Tropical Freeze main has the four fixed-step sites.
         main_hash = hashlib.sha256((args.exefs / 'main').read_bytes()).hexdigest()
         if main_hash == 'f037cac91cf72439ca02e4881c50f06be30dd989c149dcd6728bbd32bd4948bf':

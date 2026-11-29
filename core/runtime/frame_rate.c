@@ -60,7 +60,7 @@ void frame_step_init(void) {
     }
     int realtime = rt_patch_set("realtime");
     if (realtime < 0) {
-        rt_log("frame rate: no patch table, the game's fixed 1/60 s steps");
+        rt_log("frame rate: the game's fixed 1/60 s steps");
         return;
     }
     if (rt_patch_enabled(realtime)) {
