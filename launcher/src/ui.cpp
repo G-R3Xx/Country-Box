@@ -1537,6 +1537,30 @@ void Ui::load_settings() {
     if (group_ >= (int)dump_["groups"].size()) group_ = 0;
 }
 
+// The "value" node of one settings row. Changing a setting used to throw the whole dump away and read it
+// back (--settings-dump); the page then stopped drawing, so every row below the one you changed (and the
+// description) vanished for a frame and the launcher blinked. The row's string is replaced in place instead,
+// which leaves every other row, the scroll position and the focus where they are.
+static Json *dump_row_value(Json &dump, const std::string &key) {
+    if (dump.type != Json::Object) return nullptr;
+    Json *groups = nullptr;
+    for (size_t i = 0; i < dump.keys.size(); i++)
+        if (dump.keys[i] == "groups") groups = &dump.arr[i];
+    if (!groups || groups->type != Json::Array) return nullptr;
+    for (Json &g : groups->arr) {
+        Json *rows = nullptr;
+        for (size_t i = 0; i < g.keys.size(); i++)
+            if (g.keys[i] == "rows") rows = &g.arr[i];
+        if (!rows || rows->type != Json::Array) continue;
+        for (Json &row : rows->arr) {
+            if (row["key"].s() != key) continue;
+            for (size_t i = 0; i < row.keys.size(); i++)
+                if (row.keys[i] == "value") return &row.arr[i];
+        }
+    }
+    return nullptr;
+}
+
 bool Ui::set_setting(const std::string &key, const std::string &value) {
     Game *g = lib_.find(settings_game_);
     if (!g) return false;
@@ -1551,8 +1575,9 @@ bool Ui::set_setting(const std::string &key, const std::string &value) {
         return false;
     }
     if (ans["restart"].truthy()) toast("Saved. It applies the next time the game starts.", art::kInfo);
-    std::string keep;
-    lib_.settings_dump(*g, dump_, &keep);
+    std::string now = value;
+    if (ans["changed"].size() > 0) now = ans["changed"][(size_t)0]["value"].s(now.c_str());
+    if (Json *cur = dump_row_value(dump_, key)) cur->type = Json::String, cur->str = std::move(now);
     return true;
 }
 
@@ -1637,6 +1662,39 @@ void Ui::draw_settings(ImVec2 mn, ImVec2 mx) {
         bool foc = ImGui::IsItemFocused(), hov = ImGui::IsItemHovered();
         bool locked = !row["unavailable"].is_null() || row["set_by_env"].truthy();
         bool range = row["type"].s() == "range";
+        ImVec2 v0(p.x + rw - vw - 14 * s_, p.y + 9 * s_), v1(p.x + rw - 14 * s_, p.y + rh - 9 * s_);
+        // Apply the change before this row is drawn, then keep drawing the rows under it and the description.
+        // Returning here used to present the page half-built (everything below this row missing), which flashed
+        // the whole launcher on every change.
+        int dir = 0;
+        if (foc) {
+            static const ImGuiKey left[] = {ImGuiKey_LeftArrow, ImGuiKey_GamepadDpadLeft, ImGuiKey_GamepadLStickLeft};
+            static const ImGuiKey right[] = {ImGuiKey_RightArrow, ImGuiKey_GamepadDpadRight, ImGuiKey_GamepadLStickRight};
+            for (ImGuiKey k : left) ImGui::SetKeyOwner(k, iid), dir -= ImGui::IsKeyPressed(k, ImGuiInputFlags_Repeat, iid);
+            for (ImGuiKey k : right) ImGui::SetKeyOwner(k, iid), dir += ImGui::IsKeyPressed(k, ImGuiInputFlags_Repeat, iid);
+        }
+        if (pressed) {
+            float mx_ = ImGui::GetIO().MousePos.x;
+            bool by_mouse = ImGui::IsMouseReleased(0);
+            if (by_mouse && mx_ >= v0.x && mx_ < v0.x + 50 * s_) dir = -1;
+            else if (by_mouse && mx_ > v1.x - 50 * s_ && mx_ <= v1.x) dir = 1;
+            else if (range && by_mouse && mx_ > v0.x + 40 * s_ && mx_ < v1.x - 110 * s_ && !locked) {
+                float bx0 = v0.x + 40 * s_, bx1 = v1.x - 110 * s_;
+                double lo = row["min"].n(), hi = row["max"].n(), st = row["step"].n(1);
+                double nv = std::clamp(std::round((lo + (hi - lo) * (mx_ - bx0) / (bx1 - bx0)) / st) * st, lo, hi);
+                char b[32];
+                snprintf(b, sizeof b, "%g", nv);
+                set_setting(row["key"].s(), b);
+            } else if (!range) dir = 1;
+        }
+        if (dir) {
+            Json copy = row;   // the row's value string is rewritten by the change; the copy keeps its key
+            if (step_setting(copy, dir > 0 ? 1 : -1)) {
+                arrow_key_ = copy["key"].s();
+                arrow_dir_ = dir > 0 ? 1 : -1;
+                arrow_at_ = t_;
+            }
+        }
         ImDrawList *dl = ImGui::GetWindowDrawList();
         if (foc || hov) focused = &row;
         if ((foc && nav_visible()) || hov) {
@@ -1656,7 +1714,6 @@ void Ui::draw_settings(ImVec2 mn, ImVec2 mx) {
         if (row["restart"].truthy()) chip("next start", art::kInfo);
         if (row["set_by_env"].truthy()) chip("set outside", art::kWarn);
         // the value box
-        ImVec2 v0(p.x + rw - vw - 14 * s_, p.y + 9 * s_), v1(p.x + rw - 14 * s_, p.y + rh - 9 * s_);
         float vcy = (v0.y + v1.y) * 0.5f;
         std::string shown;
         if (range) {
@@ -1716,38 +1773,6 @@ void Ui::draw_settings(ImVec2 mn, ImVec2 mx) {
             };
             arrow(-1, v0.x + 18 * s_);
             arrow(1, v1.x - 18 * s_);
-        }
-        // input: left/right on the focused row, clicks on the arrows (or the bar), A cycles a choice
-        int dir = 0;
-        if (foc) {
-            static const ImGuiKey left[] = {ImGuiKey_LeftArrow, ImGuiKey_GamepadDpadLeft, ImGuiKey_GamepadLStickLeft};
-            static const ImGuiKey right[] = {ImGuiKey_RightArrow, ImGuiKey_GamepadDpadRight, ImGuiKey_GamepadLStickRight};
-            for (ImGuiKey k : left) ImGui::SetKeyOwner(k, iid), dir -= ImGui::IsKeyPressed(k, ImGuiInputFlags_Repeat, iid);
-            for (ImGuiKey k : right) ImGui::SetKeyOwner(k, iid), dir += ImGui::IsKeyPressed(k, ImGuiInputFlags_Repeat, iid);
-        }
-        if (pressed) {
-            float mx_ = ImGui::GetIO().MousePos.x;
-            bool by_mouse = ImGui::IsMouseReleased(0);
-            if (by_mouse && mx_ >= v0.x && mx_ < v0.x + 50 * s_) dir = -1;
-            else if (by_mouse && mx_ > v1.x - 50 * s_ && mx_ <= v1.x) dir = 1;
-            else if (range && by_mouse && mx_ > v0.x + 40 * s_ && mx_ < v1.x - 110 * s_ && !locked) {
-                float bx0 = v0.x + 40 * s_, bx1 = v1.x - 110 * s_;
-                double lo = row["min"].n(), hi = row["max"].n(), st = row["step"].n(1);
-                double nv = std::clamp(std::round((lo + (hi - lo) * (mx_ - bx0) / (bx1 - bx0)) / st) * st, lo, hi);
-                char b[32];
-                snprintf(b, sizeof b, "%g", nv);
-                set_setting(row["key"].s(), b);
-            } else if (!range) dir = 1;
-        }
-        if (dir) {
-            Json copy = row;   // the dump is replaced by the change
-            if (step_setting(copy, dir > 0 ? 1 : -1)) {
-                arrow_key_ = copy["key"].s();
-                arrow_dir_ = dir > 0 ? 1 : -1;
-                arrow_at_ = t_;
-            }
-            ImGui::EndChild();
-            return;
         }
         ImGui::SetCursorScreenPos(V(p.x, p.y + rh + 4 * s_));
     }
