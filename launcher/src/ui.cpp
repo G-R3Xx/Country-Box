@@ -958,7 +958,7 @@ void Ui::draw_checking(ImVec2 mn, ImVec2 mx) {
     float cx = (mn.x + mx.x) * 0.5f, y = mn.y + 40 * s_;
     text_center(fonts.title, cx, y, art::kBanana, "Checking your copy");
     y += fonts.title->FontSize + 10 * s_;
-    text_center(fonts.body, cx, y, art::kCream, m ? m->name + " " + m->version : job_->game());
+    text_center(fonts.body, cx, y, art::kCream, m ? m->name : job_->game());   // the version is known once checked
     y += fonts.body->FontSize + 6 * s_;
     text_center(fonts.small, cx, y, art::kMuted, job_->path());
     y += 70 * s_;
@@ -1282,13 +1282,14 @@ void Ui::draw_result(ImVec2 mn, ImVec2 mx) {
         y += text_size(fonts.small, r.note, wrap).y + 10 * s_;
     }
     if (ok) {   // what was checked, one line each
-        const Manifest *m = manifest_get(result_game_);
+        const Manifest *m = r.matched ? r.matched : manifest_get(result_game_);
         char t[160];
         snprintf(t, sizeof t, "All %d files present and identical to the original (%s, checked in %.0f s)", m ? (int)m->files.size() : 0,
                  human_bytes(m ? (double)m->bytes : 0).c_str(), std::max(1.0, r.seconds));
         std::string lines[] = {
             "It is " + (m ? m->name : result_game_) + " (title " + r.title_id + ")",
-            "Version " + (m ? m->version : std::string("?")) + ": the base game, no update applied",
+            "Version " + (m ? m->version : std::string("?")) +
+                (m && m->version != "1.0.0" ? ": the base game with its update applied" : ": the base game, no update applied"),
             t,
             "Nothing was changed: Country-Box only reads your copy",
         };

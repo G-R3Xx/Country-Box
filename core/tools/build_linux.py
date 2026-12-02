@@ -139,7 +139,7 @@ def main():
     ap.add_argument('--romfs', type=Path, required=True)
     ap.add_argument('--out', type=Path, required=True)
     ap.add_argument('--profile', type=Path, help='default profile (saves) directory (default <out>/profile)')
-    ap.add_argument('--version', default='v0', help=f'game version key (one of {sorted(bg.DISPLAY_VERSIONS)})')
+    ap.add_argument('--version', default='v0', help=f'game version key (one of {sorted(set(bg.DISPLAY_VERSIONS) | {k for g in bg.GAME_VERSIONS.values() for k in g})})')
     ap.add_argument('--jobs', type=int)
     ap.add_argument('--gen-opt', default='-O1', choices=('-O1', '-O2', '-O3', '-Os'),
                     help='optimization level of the lifted code (default -O1; the runtime is always -O2)')
@@ -160,7 +160,7 @@ def main():
     paths = {'exefs': a.exefs.resolve(), 'romfs': a.romfs.resolve(), 'profile': (a.profile or out / 'profile').resolve()}
     out.mkdir(parents=True, exist_ok=True)
     bg.write_if_changed(out / 'modules.c', bg.module_glue(layout, names, exefs_hashes(paths['exefs'], names), paths,
-                                                          a.version))
+                                                          a.version, a.game))
     if (paths['romfs'] / 'index.json').is_file():
         count, size, dt = bg.romfs_index.write(paths['romfs'], out)
     elif paths['romfs'].is_dir():   # the extracted tree: runtime/romfs.c opens each file (ROMFS_DIRECTORY)
