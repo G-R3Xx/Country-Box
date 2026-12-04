@@ -128,6 +128,9 @@ static VkDeviceSize g_cap_size;
 static int g_cap_w, g_cap_h, g_cap_valid;
 static int g_flip_on;            // vk_present_blit submitted the blit of swapchain image g_flip_idx; vk_present_flip presents it
 static uint32_t g_flip_idx;
+static VkResult g_acq_r;                    // Country-Box: the freeze watchdog reads these (gfx_window_stall_report)
+static uint32_t g_acq_idx;
+static uint64_t g_acq_ns, g_acq_n, g_sub_ns, g_sub_n;
 
 // ---- MP4_FLIGHT thumbnails (flight.c; g_pl): each present also blits the swapchain image down into slot frame % g_th_n
 // of a host-visible ring. A slot's tag names the frame it holds complete; recording a new frame clears the tag first,
@@ -1109,6 +1112,10 @@ static void present_image(VkImage src, VkImageLayout layout, VkFormat fmt, int w
         if (!create_swapchain()) goto out;
         r = vkAcquireNextImageKHR(c->device, g_sc, 1000000000ull, g_acquire[slot], VK_NULL_HANDLE, &idx);
     }
+    __atomic_store_n(&g_acq_r, r, __ATOMIC_RELAXED);
+    __atomic_store_n(&g_acq_idx, idx, __ATOMIC_RELAXED);
+    __atomic_store_n(&g_acq_ns, plat_now_ns(), __ATOMIC_RELAXED);
+    __atomic_store_n(&g_acq_n, g_acq_n + 1, __ATOMIC_RELAXED);
     vk_device_fault_report(r);
     if (r != VK_SUCCESS && r != VK_SUBOPTIMAL_KHR) goto out;     // lost, not ready: skip the frame
     if (r == VK_SUBOPTIMAL_KHR) plat_atomic_xchg(&g_dirty, 1);
@@ -1257,6 +1264,8 @@ picture_done:;
     vk_queue_lock();
     r = vkQueueSubmit2(c->gfx_queue, 1, &si, g_fence[slot]);
     vk_queue_unlock();
+    __atomic_store_n(&g_sub_ns, plat_now_ns(), __ATOMIC_RELAXED);
+    __atomic_store_n(&g_sub_n, g_sub_n + 1, __ATOMIC_RELAXED);
     if (r == VK_SUCCESS) {
         g_flip_on = 1;
         g_flip_idx = idx;
@@ -1392,4 +1401,28 @@ void gfx_window_start(void) {
     }
     pthread_mutex_unlock(&g_start_lock);
     vsync_ensure();
+}
+
+// Country-Box: the freeze watchdog (vk_sync_stall_report) asks for the present path's state when the GPU stopped finishing
+// submissions: is the blit of the last frame done (its slot's fence), what the last acquire returned and how long ago it and
+// the last blit submit were. No lock is taken (the present thread may be the one that is stuck); the values are racy reads.
+void gfx_window_stall_report(void) {
+    VkCtx *c = vk_ctx();
+    if (!c || !c->device) return;
+    char st[FRAMES + 1];
+    for (unsigned i = 0; i < FRAMES; i++) {
+        VkResult fr = g_fence[i] ? vkGetFenceStatus(c->device, g_fence[i]) : VK_ERROR_UNKNOWN;
+        st[i] = fr == VK_SUCCESS ? 'S' : fr == VK_NOT_READY ? 'P' : 'E';
+    }
+    st[FRAMES] = 0;
+    uint64_t now = plat_now_ns();
+    uint64_t sub_n = __atomic_load_n(&g_sub_n, __ATOMIC_RELAXED), sub_ns = __atomic_load_n(&g_sub_ns, __ATOMIC_RELAXED);
+    uint64_t acq_n = __atomic_load_n(&g_acq_n, __ATOMIC_RELAXED), acq_ns = __atomic_load_n(&g_acq_ns, __ATOMIC_RELAXED);
+    int acq_r = (int)__atomic_load_n(&g_acq_r, __ATOMIC_RELAXED);
+    uint32_t acq_idx = __atomic_load_n(&g_acq_idx, __ATOMIC_RELAXED);
+    rt_log("gfx: stall: blits submitted %llu (last %llu ms ago), acquires %llu (last: result %d, image %u, %llu ms ago), "
+           "present frame %u, slot fences %s (S signalled, P pending), flip pending %d (image %u)",
+           (unsigned long long)sub_n, (unsigned long long)(sub_ns ? (now - sub_ns) / 1000000 : 0),
+           (unsigned long long)acq_n, acq_r, acq_idx, (unsigned long long)(acq_ns ? (now - acq_ns) / 1000000 : 0),
+           g_frame, st, g_flip_on, g_flip_idx);
 }
