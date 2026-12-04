@@ -41,6 +41,16 @@ Other regions usually ship the same files on Switch; the launcher checks your co
   command for your distribution.
 - **Steam Deck:** it runs the game, but it can't build it. Build on a Linux PC, then use **Import a build** on the Deck.
 
+For **Windows x86-64**, use the Windows package and install the build dependencies required by Prepare: Python 3.12,
+Clang, LLD, Ninja, SDL3, Opus, libvpx, zlib and Vulkan. The package includes the Windows shader translator and the
+launcher; Prepare still needs Python packages `capstone==5.0.9`, `numpy==2.5.4` and `unicorn==2.1.4`.
+
+Windows H.264 playback uses Cisco's OpenH264 binary. It is intentionally not bundled in the Country-Box ZIP: download
+`openh264-2.6.0-win64.dll` separately from [Cisco's official binary host](https://ciscobinary.openh264.org/) and place a
+copy next to each prepared game executable in `Country-Box-data/games/dkcrhd/` and `Country-Box-data/games/dkctf/`.
+Verify SHA-256:
+`2076cb5675ec6c1a4c70e7a2a322552f547b6eeed649d6dfcd9e02a543b24691`.
+
 ## Install
 
 1. Download the AppImage from [Releases](https://github.com/zWalt01/Country-Box/releases) and make it executable.

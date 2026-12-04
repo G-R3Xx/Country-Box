@@ -97,9 +97,9 @@ static void decide_base() {
     fs::path dir = p, parent = dir.parent_path();
     std::string why;
     if (fs::is_directory(dir, ec)) {
-        if (access(dir.c_str(), W_OK) != 0) why = "it can't be written";
+        if (access(dir.string().c_str(), W_OK) != 0) why = "it can't be written";
     } else if (!fs::is_directory(parent, ec)) why = "its folder is not there";
-    else if (access(parent.c_str(), W_OK) != 0) why = "that folder can't be written";
+    else if (access(parent.string().c_str(), W_OK) != 0) why = "that folder can't be written";
     else runs_programs(parent, why);
     if (why.empty()) {
         g_base = p;
@@ -561,7 +561,7 @@ Migration plan_migration() {
     if (!moved.empty() && fs::is_directory(moved, ec)) m.library = moved;
     struct stat a {}, b {};
     fs::path anc = existing_ancestor(to);
-    m.same_drive = stat(from.c_str(), &a) == 0 && stat(anc.c_str(), &b) == 0 && a.st_dev == b.st_dev;
+    m.same_drive = stat(from.string().c_str(), &a) == 0 && stat(anc.string().c_str(), &b) == 0 && a.st_dev == b.st_dev;
     m.busy = something_runs_from(from);
     m.needed = true;
     return m;

@@ -751,4 +751,8 @@ void freeze_watch_threads(int bt) {
     if (denied) rt_log("wd: %d thread(s) could not be opened and are not listed", denied);
 }
 
+void prof_toggle(void) {
+    // Windows stub: key sampling toggle
+}
+
 #endif
