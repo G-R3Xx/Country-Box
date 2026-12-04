@@ -25,12 +25,12 @@ Linux program on your own computer.
 
 ## Requirements
 
-**Your own copy of the game** — Nintendo Switch, no update applied, extracted into a folder with `exefs/` and `romfs/`:
+**Your own copy of the game** — Nintendo Switch, extracted into a folder with `exefs/` and `romfs/`. Version 1.0.0 with no update applied, or (Tropical Freeze only, experimental) 1.0.2, the game with its update v131072 applied:
 
 | Game | Version | Region tested | Title ID |
 |---|---|---|---|
 | Donkey Kong Country Returns HD | 1.0.0 | US | `01009D901BC56000` |
-| Donkey Kong Country: Tropical Freeze | 1.0.0 | US | `0100C1F0051B6000` |
+| Donkey Kong Country: Tropical Freeze | 1.0.0; 1.0.2 (experimental) | US | `0100C1F0051B6000` |
 
 Other regions usually ship the same files on Switch; the launcher checks your copy and tells you if it matches.
 
