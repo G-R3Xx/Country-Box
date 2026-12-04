@@ -577,8 +577,8 @@ void rt_boot(void) {
     shader_prep_boot();   // Country-Box: the blocking "Preparing shaders" screen when the caches are not ready (shader_prep.c)
     // Shaders and pipelines recorded in earlier runs are made ready while the modules load; the guest waits for them.
     PlatThread *warm = plat_thread_new(prewarm_main, NULL, "prewarm");
-    ldr_load(rt_config()->exefs);
     rt_patches_init();
+    ldr_load(rt_config()->exefs);
     frame_step_init();
     res_init();
     rt_breaks_resolve();   // Country-Box: MP4_BREAK_AT addresses into FN_ENTER's filter
