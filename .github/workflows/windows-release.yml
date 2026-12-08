@@ -55,8 +55,19 @@ jobs:
       - name: Package Windows ZIP
         shell: msys2 {0}
         run: |
+          set -euo pipefail
+          pacman -S --noconfirm --needed mingw-w64-ucrt-x86_64-ntldd
           cp /ucrt64/bin/SDL3.dll build/launcher/
           cp /ucrt64/bin/libwinpthread-1.dll build/launcher/
+
+          ntldd --recursive build/launcher/country-box-launcher.exe build/launcher/SDL3.dll | tee build/deps.txt
+
+          grep -oEi '[A-Za-z0-9_.+-]+\.dll' build/deps.txt | sort -fu | while read -r dll; do
+            if [[ -f "/ucrt64/bin/$dll" ]]; then
+              cp "/ucrt64/bin/$dll" build/launcher/
+            fi
+          done
+
           python launcher/make_windows_zip.py build
 
       - name: Upload Artifact
