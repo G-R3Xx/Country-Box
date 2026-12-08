@@ -90,6 +90,12 @@ def main():
     if not winpthread:
         raise FileNotFoundError('libwinpthread-1.dll is missing')
     shutil.copy2(winpthread, stage / 'libwinpthread-1.dll')
+    
+    # Bundle all runtime DLLs collected during the build.
+    for dll in (out_dir / 'launcher').glob('*.dll'):
+        shutil.copy2(dll, stage / dll.name)
+
+
 
     # 3. Assemble prep/ payload
     prep_dir = stage / 'prep'
