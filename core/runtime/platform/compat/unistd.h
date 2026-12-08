@@ -53,7 +53,7 @@
 #endif
 #endif
 
-#ifndef ftruncate
+#if defined(_MSC_VER) && !defined(__MINGW32__)
 static inline int ftruncate(int fd, off_t length) {
     return _chsize(fd, (long)length);
 }
