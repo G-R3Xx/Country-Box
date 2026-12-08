@@ -45,6 +45,7 @@ jobs:
         shell: msys2 {0}
         run: |
           python core/tools/build_xlate.py
+          cp core/build/xlate/mp4_xlate.exe.id core/build/xlate/mp4_xlate.id
 
       - name: Build Launcher (country-box-launcher.exe)
         shell: msys2 {0}
