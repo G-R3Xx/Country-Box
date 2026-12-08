@@ -52,12 +52,12 @@ jobs:
         run: |
           python launcher/build.py --out build/launcher
 
-     - name: Package Windows ZIP
-       shell: msys2 {0}
-       run: |
-         cp /ucrt64/bin/SDL3.dll build/launcher/
-         cp /ucrt64/bin/libwinpthread-1.dll build/launcher/
-         python launcher/make_windows_zip.py build
+      - name: Package Windows ZIP
+        shell: msys2 {0}
+        run: |
+          cp /ucrt64/bin/SDL3.dll build/launcher/
+          cp /ucrt64/bin/libwinpthread-1.dll build/launcher/
+          python launcher/make_windows_zip.py build
 
       - name: Upload Artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
