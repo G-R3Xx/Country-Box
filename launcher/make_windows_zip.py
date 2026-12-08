@@ -84,6 +84,13 @@ def main():
     else:
         print('warning: SDL3.dll not found in search paths', file=sys.stderr)
 
+   
+    # Include the MSYS2 Windows threading runtime.
+    winpthread = find_file(['libwinpthread-1.dll'], search_dirs)
+    if not winpthread:
+        raise FileNotFoundError('libwinpthread-1.dll is missing')
+    shutil.copy2(winpthread, stage / 'libwinpthread-1.dll')
+
     # 3. Assemble prep/ payload
     prep_dir = stage / 'prep'
     prep_cmd = [sys.executable, str(ROOT / 'launcher' / 'make_prep_payload.py'), str(prep_dir)]
